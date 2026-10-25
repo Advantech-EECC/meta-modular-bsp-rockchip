@@ -72,26 +72,25 @@ Board-specific notes:
 * **Boot order:** the RK3568 BootROM probes SPI NOR, then eMMC, then SD.
   The board therefore boots from SD only while the eMMC bootloader area is
   empty — on a factory board the preinstalled Advantech firmware on eMMC
-  wins. To force SD boot, erase the eMMC loader first (loader/maskrom mode
-  over USB OTG: `rkdeveloptool ef` or `upgrade_tool ef`, see below), or use
-  the `update.img` flow below to replace the eMMC contents entirely.
-* In **maskrom** mode only the BootROM answers on USB and it has no flash
-  driver: every flash command (`ef`, `ppt`, `td`, `wl`, ...) fails with
-  "Getting flash info from device failed!" until a loader is downloaded
-  into RAM first. Run `rkdeveloptool db MiniLoaderAll.bin` (deployed by
-  the build next to the images, from the `rockchip-rkbin-loader` recipe),
-  then run `rkdeveloptool ef` (or `wl 0 <image>.wic` to flash directly).
-  Note: on RK356x the loader's usbplug stage keeps the maskrom USB
-  protocol, so `rkdeveloptool ld` still reports *Maskrom* after a
-  successful `db` — that is expected, just proceed with the flash
-  command. The usbplug state is lost on any USB replug/power-cycle;
-  re-run `db` right before flashing if in doubt.
+  wins. To force SD boot, erase the eMMC loader first (maskrom mode over
+  USB OTG: `rkdeveloptool ef`), or replace the eMMC contents entirely —
+  both covered in the [flashing guide](docs/flashing.md), including the
+  J1 jumper configuration needed to enter maskrom mode.
 * Once SPL (loaded from SD) runs, it continues from the SD card
   (`same-as-spl` boot order), so U-Boot, kernel and rootfs are all taken
   from the card.
 * If both the SD card and the eMMC carry a `rootfsA` partition label,
   extlinux's `root=PARTLABEL=rootfsA` may resolve to the eMMC partition;
   prefer a blank/erased eMMC while validating SD boot.
+
+## Flashing the eMMC over USB OTG
+
+The wic image can be written directly to the on-board eMMC over the USB
+OTG port with the open-source
+[rkdeveloptool](https://github.com/rockchip-linux/rkdeveloptool). See the
+dedicated **[board flashing guide](docs/flashing.md)** for the required
+J1 jumper configuration (maskrom mode), tool installation and the
+step-by-step procedure.
 
 ## Updating the RSB-4810 (update.img)
 
@@ -112,9 +111,10 @@ Two ways to flash it:
   insert it into the powered-off board and power on. The miniloader flashes
   the eMMC and prints "Please remove SD CARD!!!" on the serial console;
   remove the card and the board reboots from eMMC.
-* **USB OTG (Linux, scriptable):** put the board into loader/maskrom mode
-  (recovery button during power-on), connect the OTG port and run
-  `upgrade_tool uf update.img` (from rkbin `tools/`) or use `rkdeveloptool`.
+* **USB OTG (Linux, scriptable):** put the board into maskrom mode (J1
+  jumper or recovery button, see the [flashing guide](docs/flashing.md)),
+  connect the OTG port and run `upgrade_tool uf update.img` (from rkbin
+  `tools/`) or flash the wic image with `rkdeveloptool`.
 
 ## RSB-4810
 
@@ -173,6 +173,7 @@ Legend: ✅ working, ⚠️ untested/partial, ❌ not yet supported.
 ```
 conf/machine/rsb4810.conf              machine configuration (thin, on top of
                                        meta-rockchip's conf/machine/include/rk3568.inc)
+docs/flashing.md                       board flashing guide (rkdeveloptool, jumpers)
 recipes-bsp/rkbin/                     Rockchip miniloader (MiniLoaderAll.bin via boot_merger)
 recipes-bsp/u-boot/                    U-Boot board integration (per-machine .inc + files)
 recipes-kernel/linux/                  kernel board integration:
