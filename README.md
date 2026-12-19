@@ -11,6 +11,8 @@ The following boards are supported by this layer:
 Preliminary support:
 
 * RSB-4810 (MACHINE=`rsb4810` Rockchip RK3568)
+* AOM-5841 SMARC module on the SOM-DB2510 carrier (MACHINE=`aom5841-db2510`
+  Rockchip RK3576; bring-up: console, eMMC, SD, Ethernet, USB)
 
 ## Dependencies
 

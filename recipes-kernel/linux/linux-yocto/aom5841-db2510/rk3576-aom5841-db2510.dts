@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Advantech AOM-5841 (RK3576 SMARC 2.x) on the SOM-DB2510 carrier.
+ *
+ * Bring-up step 1: console, eMMC, SD card, both Ethernet ports and USB.
+ * PCIe (x4 slot, M.2 Key-E, mini-PCIe), HDMI/DP, LVDS/DSI panels, CAN,
+ * audio, the extra serial ports, the Type-C PD controller (TPS65992) and
+ * the carrier I2C devices (EEPROMs 0x53/0x57, TCA9538 0x70) come later.
+ *
+ * Carrier notes:
+ * - SMARC SER1 (module UART0, debug console) reaches the carrier only as
+ *   RS-232 (TRS3253) on the COM2/COM4 header; there is no TTL/USB-UART path.
+ * - Ethernet magnetics and RJ45 jacks are on the carrier; the PHYs are on
+ *   the module.
+ */
+
+/dts-v1/;
+
+#include "rk3576-aom5841.dtsi"
+
+/ {
+	model = "Advantech AOM-5841 on SOM-DB2510";
+	compatible = "advantech,aom5841-db2510", "advantech,aom5841",
+		     "rockchip,rk3576";
+
+	chosen: chosen {
+		stdout-path = "serial0:115200n8";
+	};
+};
+
+/*
+ * SMARC SDIO -> microSD slot (jumpers J15-J20 at their 2-3 default).
+ * Card VDD is a 3.3 V load switch enabled by SMARC SDIO_PWR_EN, i.e. the
+ * SoC's own SDMMC0_PWREN pin (GPIO0_B6, muxed by rk3576.dtsi); card detect
+ * is SDMMC0_DET (GPIO0_A7). The carrier ties SDIO_WP low and has no CMD/DAT
+ * pull-ups (the SoC pin config provides them). UHS is left off for now:
+ * the signals pass jumper stubs on the carrier.
+ */
+&sdmmc {
+	bus-width = <4>;
+	cap-sd-highspeed;
+	disable-wp;
+	max-frequency = <50000000>;
+	no-sdio;
+	no-mmc;
+	vqmmc-supply = <&vccio_sd_s0>;
+	status = "okay";
+};
+
+&u2phy0 {
+	status = "okay";
+};
+
+&u2phy0_otg {
+	status = "okay";
+};
+
+&u2phy1 {
+	status = "okay";
+};
+
+&u2phy1_otg {
+	status = "okay";
+};
+
+/*
+ * SMARC USB0 -> micro-AB OTG connector, USB 2.0 only (the USBDP PHY is
+ * kept for SMARC DP0). Host only for now, so the carrier's VBUS switch
+ * (enabled by USB0_EN_OC#) stays on.
+ * TODO: before enabling device/OTG mode, drive USB0_EN_OC# low whenever
+ * USB0 is not host (vbus-supply regulator or gpio-hog, and early in
+ * U-Boot): with it left high, a PC on the micro-USB port back-feeds the
+ * carrier through the VBUS switch and the board cannot power off.
+ */
+&usb_drd0_dwc3 {
+	dr_mode = "host";
+	maximum-speed = "high-speed";
+	phys = <&u2phy0_otg>;
+	phy-names = "usb2-phy";
+	status = "okay";
+};
+
+/*
+ * SMARC USB1 -> upper Type-A port (USB 2.0) and SMARC USB3 SuperSpeed
+ * lanes (combo PHY1) -> Type-C connector through the TUSB1146 redriver,
+ * which the TPS65992 PD controller configures from its own EEPROM.
+ */
+&combphy1_psu {
+	status = "okay";
+};
+
+&usb_drd1_dwc3 {
+	dr_mode = "host";
+	status = "okay";
+};
