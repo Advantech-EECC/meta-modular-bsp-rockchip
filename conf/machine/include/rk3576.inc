@@ -27,4 +27,9 @@ UBOOT_ENTRYPOINT ?= "0x40200000"
 TFA_PLATFORM = "rk3576"
 TFA_BUILD_TARGET = "bl31"
 
+# Deploy the miniloader (MiniLoaderAll.bin) next to the images, for
+# rkdeveloptool db in maskrom mode. On the RSB-4810 the update-img image
+# type pulls it in; RK3576 machines do not build an update.img yet.
+EXTRA_IMAGEDEPENDS += "rockchip-rkbin-loader"
+
 ENABLE_STATELESS_VPU_GST ?= "1"
