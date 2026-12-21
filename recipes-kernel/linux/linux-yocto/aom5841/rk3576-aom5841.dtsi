@@ -86,14 +86,22 @@
 };
 
 /*
- * Both YT8531SC PHYs get their reset on the MDIO bus node rather than on
- * the PHY node: the bus is then taken out of reset before it is scanned,
- * so the PHY ID is read from the hardware and the strapped PHY address does
- * not need to be hard-coded here.
+ * Both YT8531SC PHYs are strapped to MDIO address 3 (AD2..AD0 = 011),
+ * each on its own MDIO bus.
+ *
+ * The PHY resets (GPIO2_B5 for PHY0, GPIO2_B0 for PHY1) have a 1K
+ * pull-down since A102-1, so the PHYs stay in reset until the GPIO is
+ * driven. The reset sits on the MDIO bus node, so the bus is taken out of
+ * reset before the PHYs are probed.
+ *
+ * The PHYs must still be listed as child nodes: with an mdio node but no
+ * PHY children, of_mdiobus_register() neither registers nor scans for PHYs
+ * and stmmac reports "no phy found".
  * TODO: confirm the RGMII delays (tx_delay, phy-mode) on hardware.
  */
 &gmac0 {
 	clock_in_out = "output";
+	phy-handle = <&rgmii_phy0>;
 	phy-mode = "rgmii-rxid";
 	pinctrl-names = "default";
 	pinctrl-0 = <&eth0m0_miim
@@ -110,6 +118,7 @@
 
 &gmac1 {
 	clock_in_out = "output";
+	phy-handle = <&rgmii_phy1>;
 	phy-mode = "rgmii-rxid";
 	pinctrl-names = "default";
 	pinctrl-0 = <&eth1m0_miim
@@ -130,6 +139,11 @@
 	reset-gpios = <&gpio2 RK_PB5 GPIO_ACTIVE_LOW>;
 	reset-delay-us = <20000>;
 	reset-post-delay-us = <100000>;
+
+	rgmii_phy0: ethernet-phy@3 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <0x3>;
+	};
 };
 
 &mdio1 {
@@ -138,6 +152,11 @@
 	reset-gpios = <&gpio2 RK_PB0 GPIO_ACTIVE_LOW>;
 	reset-delay-us = <20000>;
 	reset-post-delay-us = <100000>;
+
+	rgmii_phy1: ethernet-phy@3 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <0x3>;
+	};
 };
 
 &i2c1 {
