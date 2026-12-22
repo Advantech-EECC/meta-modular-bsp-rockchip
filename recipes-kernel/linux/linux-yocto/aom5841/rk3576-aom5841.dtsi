@@ -97,7 +97,11 @@
  * The PHYs must still be listed as child nodes: with an mdio node but no
  * PHY children, of_mdiobus_register() neither registers nor scans for PHYs
  * and stmmac reports "no phy found".
- * TODO: confirm the RGMII delays (tx_delay, phy-mode) on hardware.
+ *
+ * tx_delay is the value from Advantech's Debian 12 (kernel 6.1) devicetree
+ * for this module. That devicetree uses phy-mode "rgmii" with the RX delay
+ * in the MAC; here the PHY adds the RX delay ("rgmii-rxid").
+ * TODO: confirm both ports under traffic on hardware.
  */
 &gmac0 {
 	clock_in_out = "output";
@@ -112,7 +116,7 @@
 		     &ethm0_clk0_25m_out>;
 	assigned-clocks = <&cru REFCLKO25M_GMAC0_OUT>;
 	assigned-clock-rates = <25000000>;
-	tx_delay = <0x21>;
+	tx_delay = <0x1a>;
 	status = "okay";
 };
 
@@ -129,7 +133,7 @@
 		     &ethm0_clk1_25m_out>;
 	assigned-clocks = <&cru REFCLKO25M_GMAC1_OUT>;
 	assigned-clock-rates = <25000000>;
-	tx_delay = <0x20>;
+	tx_delay = <0x1a>;
 	status = "okay";
 };
 
