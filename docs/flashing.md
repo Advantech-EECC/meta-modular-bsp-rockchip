@@ -1,8 +1,10 @@
-# Flashing the RSB-4810 over USB OTG (rkdeveloptool)
+# Flashing boards over USB OTG (rkdeveloptool)
 
 This guide describes how to flash images built by this layer to the
 RSB-4810's eMMC over the USB OTG port using the open-source
 [rkdeveloptool](https://github.com/rockchip-linux/rkdeveloptool).
+The AOM-5841 on the SOM-DB2510 uses the same tools; see
+[its section](#aom-5841-on-som-db2510) for the differences.
 For SD card images and the Windows `update.img` flow, see the
 [README](../README.md).
 
@@ -119,12 +121,47 @@ rkdeveloptool ef
 `rkdeveloptool wl 0` as above — the resulting eMMC contents are
 identical.
 
+## AOM-5841 on SOM-DB2510
+
+Maskrom mode is selected with DIP switch **SW4** on the SOM-DB2510 (per the
+[AOM-5841 Debian 12 User Guide](https://docs.aim-linux.advantech.com/docs/processors/rockchip/RK3576/AOM-5841_wiki_data/AOM-5841_Debian12_User_Guide)):
+
+| SW4 | Mode |
+| --- | --- |
+| All positions OFF | Normal boot |
+| **Position 5 ON**, all others OFF | MASKROM mode — BootROM waits on USB OTG |
+
+Use `MiniLoaderAll.bin` and `<image>.rootfs.wic` from
+`tmp/deploy/images/aom5841-db2510/`. No `update.img` is built for this
+machine. The steps below follow the RSB-4810 flow and have not been
+verified on this board yet:
+
+1. Power off the board and set SW4 position 5 to ON, all others to OFF.
+2. Connect the carrier's micro-USB (OTG) port to the host and power on the
+   board. In ATX mode, also press the power button.
+3. Check that `rkdeveloptool ld` lists the device as *Maskrom*.
+4. Set all SW4 positions back to OFF, so the board boots from eMMC after
+   the reset.
+5. Write the image and reboot:
+
+   ```
+   rkdeveloptool db MiniLoaderAll.bin
+   rkdeveloptool wl 0 <image>.rootfs.wic
+   rkdeveloptool rd
+   ```
+
+6. Disconnect the micro-USB cable. Linux uses this port in host mode, and
+   a connected PC can keep feeding the carrier through it, so the board
+   cannot power off.
+
+The serial console is ttyS0 at 115200 baud (RS-232).
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |
 | --- | --- |
-| `ld` shows no device | Check J1 is on 1-2 during power-on, use the OTG (not host) USB port, try another cable. |
+| `ld` shows no device | Check J1 is on 1-2 (SOM-DB2510: SW4 position 5 is ON) during power-on, use the OTG (not host) USB port, try another cable. |
 | "Getting flash info from device failed!" | Run `rkdeveloptool db MiniLoaderAll.bin` first. |
 | `ld` still says *Maskrom* after `db` | Expected on RK356x — proceed with `wl`/`ef`. |
-| Board boots old firmware after flash | Ensure J1 was returned to 2-3 and power-cycle the board. |
+| Board boots old firmware after flash | Ensure J1 was returned to 2-3 (SOM-DB2510: SW4 all OFF) and power-cycle the board. |
 | Board boots eMMC instead of SD | Erase the eMMC loader (`ef`) — see above. |

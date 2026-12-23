@@ -95,11 +95,9 @@ Board-specific notes:
 The wic image can be written directly to the on-board eMMC over the USB
 OTG port with the open-source
 [rkdeveloptool](https://github.com/rockchip-linux/rkdeveloptool). See the
-dedicated **[board flashing guide](docs/flashing.md)** for the required
-J1 jumper configuration (maskrom mode), tool installation and the
-step-by-step procedure. The guide is written for the RSB-4810; the
-AOM-5841 build deploys its own `MiniLoaderAll.bin`, but how to enter
-maskrom mode on the SOM-DB2510 is not documented yet.
+dedicated **[board flashing guide](docs/flashing.md)** for how to enter
+maskrom mode (jumper J1 on the RSB-4810, switch SW4 on the SOM-DB2510),
+tool installation and the step-by-step procedure.
 
 ## Updating the RSB-4810 (update.img)
 
@@ -189,10 +187,16 @@ into the kernel fitImage.
 Support is at an early bring-up stage. The build produces the wic image
 and `MiniLoaderAll.bin`, but no `update.img` yet.
 
-Serial console: **115200;ttyS0** (SMARC SER1, UART0). On the SOM-DB2510 it
-is available as **RS-232 only**, on the COM2/COM4 header; do not connect a
-TTL-level USB-UART adapter. As on the RSB-4810, the whole boot chain runs
-at 115200:
+To flash the eMMC over USB, enter maskrom mode with switch **SW4** on the
+SOM-DB2510: position 5 ON, all others OFF. Set all positions back to OFF
+for normal boot. See the [flashing guide](docs/flashing.md#aom-5841-on-som-db2510).
+
+Serial console: **115200;ttyS0** (UART0). On the SOM-DB2510 it is
+available as **RS-232 only**, on the shared COM2/COM4 header; do not
+connect a TTL-level USB-UART adapter. The
+[Advantech user guide](https://docs.aim-linux.advantech.com/docs/processors/rockchip/RK3576/AOM-5841_wiki_data/AOM-5841_Debian12_User_Guide)
+lists COM4 as the debug port; if it stays silent, try COM2. As on the
+RSB-4810, the whole boot chain runs at 115200:
 
 * DDR init blob — `ddrbin_param.txt` in
   `recipes-bsp/rkbin/rockchip-rkbin-ddr/aom5841/`;
@@ -237,7 +241,7 @@ conf/machine/rsb4810.conf              machine configuration (thin, on top of
                                        meta-rockchip's conf/machine/include/rk3568.inc)
 conf/machine/aom5841-db2510.conf       machine configuration (module + carrier)
 conf/machine/include/rk3576.inc        RK3576 SoC include (not in meta-rockchip yet)
-docs/flashing.md                       RSB-4810 flashing guide (rkdeveloptool, jumpers)
+docs/flashing.md                       board flashing guide (rkdeveloptool, maskrom mode)
 recipes-bsp/boot-script/               U-Boot boot script (RSB-4810)
 recipes-bsp/rkbin/                     Rockchip miniloader (MiniLoaderAll.bin via boot_merger),
                                        RK3576 DDR init and TF-A blobs
