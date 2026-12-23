@@ -31,22 +31,25 @@ this layer to `conf/bblayers.conf`, then:
 MACHINE=rsb4810 bitbake core-image-minimal
 ```
 
+Use `MACHINE=aom5841-db2510` for the AOM-5841 on the SOM-DB2510.
+
 The resulting wic image can be written to an SD card or directly to the
 eMMC. The DDR init blob (TPL), TF-A (BL31) and OP-TEE come prebuilt from the
 `rockchip-rkbin-*` recipes provided by upstream meta-rockchip; no additional
-firmware setup is needed.
+firmware setup is needed. Upstream has no RK3576 support yet, so this layer
+extends those recipes for the AOM-5841, which does not use OP-TEE.
 
 ## Bootable SD card image (wic)
 
 Every image build produces a bootable disk image
-`tmp/deploy/images/rsb4810/<image>.rootfs.wic` (plus a `.wic.bmap`), using
+`tmp/deploy/images/<machine>/<image>.rootfs.wic` (plus a `.wic.bmap`), using
 the canonical Rockchip SD card layout from upstream meta-rockchip
 (`rockchip.wks`): GPT partition table, `idbloader.img` (TPL+SPL) as raw
 sectors at sector 64, U-Boot proper (`u-boot.itb`) at sector 16384 and the
 ext4 root filesystem (partition label `rootfsA`) at sector 32768. There is
-no FAT boot partition — the kernel fitImage and the extlinux configuration
-live in `/boot` of the root filesystem and are loaded by U-Boot's extlinux
-support.
+no FAT boot partition — the kernel fitImage lives in `/boot` of the root
+filesystem, next to the U-Boot boot script (`boot.scr`, RSB-4810) or the
+extlinux configuration (AOM-5841) that loads it.
 
 The `rockchip.wks` layout is:
 
@@ -60,18 +63,18 @@ The `rockchip.wks` layout is:
 Flash it to an SD card with bmaptool (fast, recommended):
 
 ```
-bmaptool copy tmp/deploy/images/rsb4810/<image>.rootfs.wic /dev/sdX
+bmaptool copy tmp/deploy/images/<machine>/<image>.rootfs.wic /dev/sdX
 ```
 
 or with plain dd:
 
 ```
-dd if=tmp/deploy/images/rsb4810/<image>.rootfs.wic of=/dev/sdX bs=4M conv=fsync
+dd if=tmp/deploy/images/<machine>/<image>.rootfs.wic of=/dev/sdX bs=4M conv=fsync
 ```
 
 Board-specific notes:
 
-* **Boot order:** the RK3568 BootROM probes SPI NOR, then eMMC, then SD.
+* **Boot order (RSB-4810):** the RK3568 BootROM probes SPI NOR, then eMMC, then SD.
   The board therefore boots from SD only while the eMMC bootloader area is
   empty — on a factory board the preinstalled Advantech firmware on eMMC
   wins. To force SD boot, erase the eMMC loader first (maskrom mode over
@@ -83,7 +86,9 @@ Board-specific notes:
   from the card.
 * If both the SD card and the eMMC carry a `rootfsA` partition label,
   extlinux's `root=PARTLABEL=rootfsA` may resolve to the eMMC partition;
-  prefer a blank/erased eMMC while validating SD boot.
+  prefer a blank/erased eMMC while validating SD boot. This applies to
+  boards booting through extlinux (AOM-5841); the RSB-4810 boot script
+  passes the root device explicitly.
 
 ## Flashing the eMMC over USB OTG
 
@@ -92,7 +97,9 @@ OTG port with the open-source
 [rkdeveloptool](https://github.com/rockchip-linux/rkdeveloptool). See the
 dedicated **[board flashing guide](docs/flashing.md)** for the required
 J1 jumper configuration (maskrom mode), tool installation and the
-step-by-step procedure.
+step-by-step procedure. The guide is written for the RSB-4810; the
+AOM-5841 build deploys its own `MiniLoaderAll.bin`, but how to enter
+maskrom mode on the SOM-DB2510 is not documented yet.
 
 ## Updating the RSB-4810 (update.img)
 
@@ -133,12 +140,13 @@ adapters (classic CP2102, older PL2303) cannot generate an accurate
   applied with rkbin's `ddrbin_tool` (rockchip-rkbin-loader recipe);
 * U-Boot — `baudrate-115200.cfg` fragment (`CONFIG_BAUDRATE=115200`) in
   `recipes-bsp/u-boot/u-boot/rsb4810.inc`;
-* kernel `console=`/getty — `SERIAL_CONSOLES = "115200;ttyS2"` (upstream
-  `rockchip-extlinux.inc` derives the extlinux console args from it);
+* getty — `SERIAL_CONSOLES = "115200;ttyS2"` in the machine configuration;
+* kernel `console=` — set in the boot script,
+  `recipes-bsp/boot-script/boot-script/rsb4810/boot.cmd`;
 * devicetree `stdout-path = "serial2:115200n8"` (earlycon) in both the
   kernel and U-Boot copies of `rk3568-rsb4810.dts`.
 
-To return to the stock 1500000 rate, revert these four spots together —
+To return to the stock 1500000 rate, revert all these spots together —
 a mixed-rate stack means garbage from whichever stage disagrees with the
 terminal.
 
@@ -170,16 +178,73 @@ literal garbage on the serial console.
 
 Legend: ✅ working, ⚠️ untested/partial, ❌ not yet supported.
 
+## AOM-5841 on SOM-DB2510
+
+SMARC 2.x module based on the Rockchip RK3576 (4x Cortex-A72 + 4x
+Cortex-A53) on the SOM-DB2510 carrier board, using the mainline-based
+`linux-yocto` kernel and mainline U-Boot (`generic-rk3576_defconfig`).
+U-Boot uses its generic RK3576 devicetree; the board devicetree is packed
+into the kernel fitImage.
+
+Support is at an early bring-up stage. The build produces the wic image
+and `MiniLoaderAll.bin`, but no `update.img` yet.
+
+Serial console: **115200;ttyS0** (SMARC SER1, UART0). On the SOM-DB2510 it
+is available as **RS-232 only**, on the COM2/COM4 header; do not connect a
+TTL-level USB-UART adapter. As on the RSB-4810, the whole boot chain runs
+at 115200:
+
+* DDR init blob — `ddrbin_param.txt` in
+  `recipes-bsp/rkbin/rockchip-rkbin-ddr/aom5841/`;
+* miniloader DDR blob — `RKBIN_UART_BAUDRATE` in
+  `conf/machine/aom5841-db2510.conf`;
+* U-Boot — `baudrate-115200.cfg` fragment in
+  `recipes-bsp/u-boot/u-boot/aom5841-db2510/`;
+* kernel `console=`/getty — `SERIAL_CONSOLES = "115200;ttyS0"`;
+* devicetree `stdout-path = "serial0:115200n8"` in
+  `rk3576-aom5841-db2510.dts`.
+
+| Device     | Status | Comment                                     |
+| ---------- | ------ | ------------------------------------------- |
+| eMMC       | ✅     | Boots flashed wic image |
+| SD Card    | ⚠️     | Enabled up to high-speed mode (no UHS), boot not tested |
+| ETH0       | ⚠️     | 1Gbps (GMAC0, YT8531SC PHY); driver built-in, throughput not tested |
+| ETH1       | ⚠️     | 1Gbps (GMAC1, YT8531SC PHY); driver built-in, throughput not tested |
+| USB 2.0    | ⚠️     | Type-A and micro-AB ports, host mode only, not tested |
+| USB 3.0    | ⚠️     | SuperSpeed on the Type-C connector, host mode only, not tested |
+| UART       | ✅     | Debug console on ttyS0 @ 115200; other ports not enabled yet |
+| I2C        | ⚠️     | Only the module's PMIC bus (i2c-1); carrier devices not enabled yet |
+| Watchdog   | ⚠️     | Internal watchdog, not tested |
+| HDMI/DP    | ❌     | Not enabled yet |
+| LVDS/DSI   | ❌     | Not enabled yet |
+| PCIe/M.2   | ❌     | Not enabled yet |
+| Mini-PCIe  | ❌     | Not enabled yet |
+| CAN        | ❌     | Not enabled yet |
+| Audio      | ❌     | Not enabled yet |
+| RTC        | ❌     | Not enabled yet |
+
+Legend: ✅ working, ⚠️ untested/partial, ❌ not yet supported.
+
+The machine configuration sets the `aom5841` override for everything that
+belongs to the module, so that other carrier boards can reuse the module
+devicetree (`rk3576-aom5841.dtsi`), kernel fragment and rkbin settings.
+
 ## Layer structure
 
 ```
+classes/rockchip-update-img.bbclass    Rockchip update.img image type
 conf/machine/rsb4810.conf              machine configuration (thin, on top of
                                        meta-rockchip's conf/machine/include/rk3568.inc)
-docs/flashing.md                       board flashing guide (rkdeveloptool, jumpers)
-recipes-bsp/rkbin/                     Rockchip miniloader (MiniLoaderAll.bin via boot_merger)
+conf/machine/aom5841-db2510.conf       machine configuration (module + carrier)
+conf/machine/include/rk3576.inc        RK3576 SoC include (not in meta-rockchip yet)
+docs/flashing.md                       RSB-4810 flashing guide (rkdeveloptool, jumpers)
+recipes-bsp/boot-script/               U-Boot boot script (RSB-4810)
+recipes-bsp/rkbin/                     Rockchip miniloader (MiniLoaderAll.bin via boot_merger),
+                                       RK3576 DDR init and TF-A blobs
 recipes-bsp/u-boot/                    U-Boot board integration (per-machine .inc + files)
 recipes-kernel/linux/                  kernel board integration:
   linux-yocto/<machine>.inc            per-machine devicetree/config wiring
   linux-yocto/<machine>/               board devicetree sources
+  linux-yocto/aom5841/                 AOM-5841 module devicetree and kernel config
   linux-yocto/common/                  shared kernel config fragments
 ```
